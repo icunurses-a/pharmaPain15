@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pain Management Mastery - Gamified Learning</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Babel for JSX transformation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Import Map for React & Lucide -->
+    <script type="importmap">
+    {
+        "imports": {
+            "react": "https://esm.sh/react@18.2.0",
+            "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+            "lucide-react": "https://esm.sh/lucide-react@0.263.1"
+        }
+    }
+    </script>
+
+    <style>
+        /* --- Custom Animations --- */
+        .perspective { perspective: 1000px; }
+        .preserve-3d { transform-style: preserve-3d; }
+        .backface-hidden { backface-visibility: hidden; }
+        .rotate-y-180 { transform: rotateY(180deg); }
+        
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+        .animate-bounce-slow { animation: bounce-slow 3s infinite; }
+        
+        .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .animate-slide-up { animation: slideUp 0.5s ease-out forwards; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .animate-slide-in-right { animation: slideInRight 0.5s ease-out forwards; }
+        @keyframes slideInRight { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        
+        .animate-fall { animation: fall linear forwards; }
+        @keyframes fall { from { transform: translateY(-10vh) rotate(0deg); } to { transform: translateY(110vh) rotate(720deg); } }
+        
+        /* Big Flash Pop Animation */
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-45deg); opacity: 0; }
+            60% { transform: scale(1.2) rotate(10deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-pop-in { animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        /* Background Floating Animation */
+        @keyframes float-up {
+            0% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+            10% { opacity: 0.3; }
+            90% { opacity: 0.3; }
+            100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+        }
+        .animate-float-up { animation: float-up linear infinite; }
+
+        /* Pulse for Background Blobs */
+        @keyframes blob-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+        .animate-blob { animation: blob-pulse 10s infinite ease-in-out; }
+
+        /* Scrollbar */
+        .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f1f1; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-slate-50 overflow-x-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            Brain, Zap, Clock, Trophy, BookOpen, Activity, AlertCircle, 
+            CheckCircle, XCircle, Settings, Volume2, VolumeX, ArrowRight, 
+            RotateCw, FileText, HeartPulse, Home, LogOut, Flag, Star, 
+            Award, Flame, Shield, TrendingUp, Lock, Unlock, Shuffle, Plus
+        } from 'lucide-react';
+
+        // --- SOUND UTILITIES ---
+        const playSound = (type) => {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (type === 'correct') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(1000, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.5);
+                } else if (type === 'wrong') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(300, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(100, ctx.currentTime + 0.2);
+                    gain.gain.setValueAtTime(0.1, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.4);
+                } else if (type === 'click') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(800, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.05);
+                } else if (type === 'win') {
+                    osc.type = 'sine';
+                    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                        const o = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        o.connect(g);
+                        g.connect(ctx.destination);
+                        o.frequency.value = freq;
+                        g.gain.setValueAtTime(0.05, ctx.currentTime + i * 0.1);
+                        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.3);
+                        o.start(ctx.currentTime + i * 0.1);
+                        o.stop(ctx.currentTime + i * 0.1 + 0.3);
+                    });
+                } else if (type === 'badge') {
+                    osc.type = 'square';
+                    [880, 1100, 1320].forEach((freq, i) => {
+                        const o = ctx.createOscillator();
+                        const g = ctx.createGain();
+                        o.connect(g);
+                        g.connect(ctx.destination);
+                        o.frequency.value = freq;
+                        g.gain.setValueAtTime(0.05, ctx.currentTime + i * 0.1);
+                        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.4);
+                        o.start(ctx.currentTime + i * 0.1);
+                        o.stop(ctx.currentTime + i * 0.1 + 0.4);
+                    });
+                } else if (type === 'shuffle') {
+                     osc.type = 'sawtooth';
+                     osc.frequency.setValueAtTime(400, ctx.currentTime);
+                     osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.2);
+                     gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+                     osc.start();
+                     osc.stop(ctx.currentTime + 0.2);
+                }
+            } catch (e) {
+                console.error("Audio error", e);
+            }
+        };
+
+        // --- BACKGROUND COMPONENT (NEW) ---
+        const InteractiveBackground = ({ gameState }) => {
+            const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+
+            useEffect(() => {
+                const handleMouseMove = (e) => {
+                    // Normalize mouse position (-1 to 1) for parallax math
+                    const x = (e.clientX / window.innerWidth) * 2 - 1;
+                    const y = (e.clientY / window.innerHeight) * 2 - 1;
+                    setMousePos({ x, y });
+                };
+                window.addEventListener('mousemove', handleMouseMove);
+                return () => window.removeEventListener('mousemove', handleMouseMove);
+            }, []);
+
+            // Define background elements
+            const particles = Array.from({ length: 15 }).map((_, i) => ({
+                id: i,
+                left: `${Math.random() * 100}%`,
+                animationDuration: `${15 + Math.random() * 20}s`,
+                delay: `${Math.random() * 10}s`,
+                size: Math.random() * 20 + 10,
+                type: i % 3 // 0: circle, 1: plus, 2: ring
+            }));
+
+            // Colors based on state
+            let blobColor1 = "bg-blue-300";
+            let blobColor2 = "bg-indigo-300";
+            if (gameState === 'quiz') {
+                blobColor1 = "bg-cyan-300";
+                blobColor2 = "bg-sky-300";
+            } else if (gameState === 'flashcards') {
+                blobColor1 = "bg-purple-300";
+                blobColor2 = "bg-fuchsia-300";
+            } else if (gameState === 'results') {
+                blobColor1 = "bg-yellow-300";
+                blobColor2 = "bg-orange-300";
+            }
+
+            return (
+                <div className="fixed inset-0 -z-50 overflow-hidden pointer-events-none">
+                    {/* Gradient Base */}
+                    <div className="absolute inset-0 bg-gradient-to-br from-slate-50 to-white opacity-90"></div>
+
+                    {/* Animated Blobs with Parallax */}
+                    <div 
+                        className={`absolute top-[-10%] left-[-10%] w-96 h-96 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob ${blobColor1} transition-colors duration-1000`}
+                        style={{ transform: `translate(${mousePos.x * 20}px, ${mousePos.y * 20}px)` }}
+                    ></div>
+                    <div 
+                        className={`absolute bottom-[-10%] right-[-10%] w-96 h-96 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-blob animation-delay-2000 ${blobColor2} transition-colors duration-1000`}
+                        style={{ transform: `translate(${mousePos.x * -20}px, ${mousePos.y * -20}px)` }}
+                    ></div>
+
+                    {/* Floating Particles */}
+                    {particles.map(p => (
+                        <div 
+                            key={p.id}
+                            className="absolute bottom-[-50px] opacity-0 animate-float-up text-slate-200"
+                            style={{
+                                left: p.left,
+                                width: `${p.size}px`,
+                                height: `${p.size}px`,
+                                animationDuration: p.animationDuration,
+                                animationDelay: p.delay,
+                                transform: `translateX(${mousePos.x * (p.id % 2 === 0 ? 10 : -10)}px)` // Subtle parallax on particles too
+                            }}
+                        >
+                            {p.type === 0 && <div className="w-full h-full rounded-full bg-current" />}
+                            {p.type === 1 && <Plus className="w-full h-full" />}
+                            {p.type === 2 && <div className="w-full h-full rounded-full border-4 border-current" />}
+                        </div>
+                    ))}
+                    
+                    {/* Grid Overlay for Tech/Medical Feel */}
+                    <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-5"></div>
+                </div>
+            );
+        };
+
+        // --- GAMIFICATION CONSTANTS ---
+        const BADGES = [
+            { id: 'first_step', name: 'First Step', icon: <Flag className="w-6 h-6"/>, description: 'Complete your first quiz', xp: 50 },
+            { id: 'streak_3', name: 'On Fire', icon: <Flame className="w-6 h-6"/>, description: 'Get 3 correct answers in a row', xp: 100 },
+            { id: 'streak_5', name: 'Unstoppable', icon: <Zap className="w-6 h-6"/>, description: 'Get 5 correct answers in a row', xp: 200 },
+            { id: 'speedster', name: 'Speedster', icon: <Clock className="w-6 h-6"/>, description: 'Answer correctly in under 5 seconds', xp: 75 },
+            { id: 'perfectionist', name: 'Perfectionist', icon: <Star className="w-6 h-6"/>, description: 'Score 100% on a quiz (min 5 Qs)', xp: 500 },
+            { id: 'scholar', name: 'Scholar', icon: <BookOpen className="w-6 h-6"/>, description: 'Review 10 Flashcards', xp: 150 },
+            { id: 'master', name: 'Pain Master', icon: <Trophy className="w-6 h-6"/>, description: 'Reach Level 5', xp: 1000 }
+        ];
+
+        const RANKS = [
+            { level: 1, title: "Med Student", minXP: 0 },
+            { level: 2, title: "Intern", minXP: 500 },
+            { level: 3, title: "Resident", minXP: 1500 },
+            { level: 4, title: "Attending", minXP: 3000 },
+            { level: 5, title: "Consultant", minXP: 6000 },
+            { level: 6, title: "Professor", minXP: 10000 },
+        ];
+
+        // --- DATA CONTENT ---
+        const FULL_QUESTION_BANK = [
+            { id: 1, question: "Which of the following best describes acute pain?", options: ["Persists for more than 3 months and causes depression", "Associated with sympathetic hyperactivity and anxiety", "Does not involve sympathetic hyperactivity", "Usually associated with loss of libido and appetite"], correct: 1, rationale: "Acute pain is short duration (<6 weeks) and associated with sympathetic hyperactivity (tachycardia, dilated pupils, etc.)." },
+            { id: 2, question: "What is the primary mechanism of action of NSAIDs?", options: ["Inhibition of opioid receptors", "Blocking sodium channels", "Inhibition of cyclooxygenase (COX) enzymes", "Increasing serotonin in the CNS"], correct: 2, rationale: "NSAIDs reduce prostaglandin biosynthesis by inhibiting COX enzymes." },
+            { id: 3, question: "Which drug is a selective COX-2 inhibitor?", options: ["Aspirin", "Ibuprofen", "Celecoxib", "Indomethacin"], correct: 2, rationale: "Celecoxib is a selective COX-2 inhibitor, whereas Aspirin and Ibuprofen are non-selective." },
+            { id: 4, question: "What is the antidote for Paracetamol hepatotoxicity?", options: ["N-acetylcysteine", "Naloxone", "Atropine", "Flumazenil"], correct: 0, rationale: "N-acetylcysteine is the specific antidote for paracetamol overdose, best given within 12 hours." },
+            { id: 5, question: "Which side effect is specifically associated with high doses of Aspirin (Salicylism)?", options: ["Constipation", "Tinnitus and vertigo", "Dry mouth", "Sedation"], correct: 1, rationale: "Salicylism is characterized by tinnitus (ringing in ears), vertigo, and hearing loss." },
+            { id: 6, question: "Indomethacin is associated with which specific toxicity?", options: ["Reye syndrome", "Hepatotoxicity", "Thrombocytopenia and agranulocytosis", "Stevens-Johnson syndrome"], correct: 2, rationale: "Indomethacin has severe side effects including thrombocytopenia, agranulocytosis, and CNS effects." },
+            { id: 7, question: "According to the WHO Analgesic Ladder, what is the first step for pain management?", options: ["Strong opioids", "Weak opioids + Adjuvants", "Non-opioids ± Adjuvants", "Invasive procedures"], correct: 2, rationale: "Step 1 involves non-opioids (like Paracetamol or NSAIDs) with or without adjuvants." },
+            { id: 8, question: "Which process in the pain pathway involves the conversion of a stimulus into a nerve impulse?", options: ["Transmission", "Modulation", "Perception", "Transduction"], correct: 3, rationale: "Transduction is the activation of nociceptors by a stimulus." },
+            { id: 9, question: "Where do opioids primarily act to produce analgesia?", options: ["Only at the site of injury", "Central (Spinal cord/Brain) and Peripheral", "Only in the Brainstem", "Only in the Dorsal Root Ganglion"], correct: 1, rationale: "Opioids act centrally (brain/spine) and peripherally via mu receptors." },
+            { id: 10, question: "Why is Paracetamol NOT considered a true NSAID?", options: ["It is a steroid", "It lacks significant anti-inflammatory effects in peripheral tissues", "It causes bleeding", "It blocks COX-2 only"], correct: 1, rationale: "Paracetamol has analgesic/antipyretic effects but lacks significant anti-inflammatory action peripherally." },
+            { id: 11, question: "What is a specific advantage of Celecoxib over traditional NSAIDs?", options: ["Stronger anti-inflammatory effect", "Less gastric side effects", "Antiplatelet activity", "No renal toxicity"], correct: 1, rationale: "Selective COX-2 inhibitors like Celecoxib cause fewer GI ulcers/bleeding than non-selective NSAIDs." },
+            { id: 12, question: "Reye syndrome is a risk when Aspirin is given to:", options: ["Elderly patients", "Pregnant women", "Children with viral infections", "Patients with asthma"], correct: 2, rationale: "Aspirin is contraindicated in children/teens with viral infections due to the risk of Reye syndrome (encephalopathy)." },
+            { id: 13, question: "Which drug class is used as an adjuvant to facilitate descending inhibitory pathways?", options: ["Antibiotics", "Antidepressants (e.g., Tricyclics)", "Diuretics", "Antihistamines"], correct: 1, rationale: "Antidepressants increase serotonin/noradrenaline, facilitating inhibitory pain pathways." },
+            { id: 14, question: "Sulindac is associated with which severe hypersensitivity reaction?", options: ["Anaphylaxis only", "Stevens-Johnson syndrome", "Red man syndrome", "Gray baby syndrome"], correct: 1, rationale: "Sulindac has a specific association with Stevens-Johnson syndrome." },
+            { id: 15, question: "A low dose of Aspirin (81 mg) is primarily used for:", options: ["Anti-inflammatory action", "Analgesia for severe pain", "Antiplatelet aggregation", "Antipyresis"], correct: 2, rationale: "Low dose Aspirin (81mg) irreversibly inhibits COX-1 in platelets, preventing aggregation." },
+            { id: 16, question: "Diclofenac is described as having:", options: ["Preferential activity on COX-2", "Only COX-1 activity", "Irreversible binding", "No anti-inflammatory effect"], correct: 0, rationale: "Diclofenac is a non-selective NSAID but shows preferential activity towards COX-2." },
+            { id: 17, question: "Chronic pain is defined as pain persisting for more than:", options: ["1 week", "2 weeks", "3-6 months", "1 year"], correct: 2, rationale: "Chronic pain persists beyond the normal healing time, typically defined as > 3 months (or 6 weeks in some contexts)." },
+            { id: 18, question: "Which of the following is a mechanism of Anticonvulsants in pain management?", options: ["Inhibit prostaglandin synthesis", "Inhibit release of excitatory neurotransmitters", "Block mu receptors", "Stimulate COX-2"], correct: 1, rationale: "Anticonvulsants stabilize membranes and inhibit the release of excitatory neurotransmitters." },
+            { id: 19, question: "Multimodal analgesia refers to:", options: ["Using a high dose of one drug", "Combining drugs with different modes of action", "Switching drugs every day", "Using only non-pharmacological methods"], correct: 1, rationale: "Multimodal analgesia combines different drug classes (e.g., NSAID + Opioid) to improve relief and reduce side effects." },
+            { id: 20, question: "Local anesthetics like Lidocaine primarily affect which stage of the pain pathway?", options: ["Perception only", "Transmission and Transduction", "Modulation only", "Emotional response"], correct: 1, rationale: "Local anesthetics block nerve conduction, affecting transduction and transmission." },
+            { id: 21, question: "Gastric irritation from NSAIDs is primarily due to inhibition of:", options: ["COX-2", "COX-1", "Lipoxygenase", "Phospholipase A2"], correct: 1, rationale: "COX-1 produces cytoprotective prostaglandins in the stomach; its inhibition leads to ulcers/irritation." },
+            { id: 22, question: "Which drug can cause bronchoconstriction in asthmatics?", options: ["Paracetamol", "Aspirin", "Celecoxib", "Gabapentin"], correct: 1, rationale: "Aspirin can precipitate asthma attacks (aspirin-exacerbated respiratory disease) via leukotriene overproduction." },
+            { id: 23, question: "What is the main toxic effect of Paracetamol overdose?", options: ["Renal failure", "Hepatotoxicity (Liver damage)", "Gastric ulcer", "Respiratory depression"], correct: 1, rationale: "Hepatotoxicity is the hallmark of Acetaminophen (Paracetamol) overdose." },
+            { id: 24, question: "Celecoxib should be used with caution in patients with:", options: ["Asthma", "Cardiac diseases", "Gout", "Liver failure"], correct: 1, rationale: "COX-2 inhibitors have been associated with an increased risk of thrombotic cardiovascular events." },
+            { id: 25, question: "Which NSAID is considered a 'preferential' COX-2 inhibitor?", options: ["Aspirin", "Meloxicam", "Indomethacin", "Ibuprofen"], correct: 1, rationale: "Meloxicam (and Diclofenac) are often classified as preferential COX-2 inhibitors." },
+            { id: 26, question: "Psychogenic pain is related to:", options: ["Nerve damage", "Tissue injury", "Psychological factors", "Bone fracture"], correct: 2, rationale: "Psychogenic pain arises from psychological factors rather than immediate tissue or nerve damage." },
+            { id: 27, question: "Step 2 of the WHO ladder includes:", options: ["Strong opioids", "Weak opioids (e.g., Codeine, Tramadol)", "Paracetamol only", "General Anesthesia"], correct: 1, rationale: "Step 2 is for mild-to-moderate pain persisting after Step 1, using weak opioids." },
+            { id: 28, question: "Misoprostol is sometimes used with NSAIDs to:", options: ["Increase analgesia", "Reduce gastric irritation", "Prevent bleeding", "Treat overdose"], correct: 1, rationale: "Misoprostol is a prostaglandin analog used to protect the stomach lining during NSAID therapy." },
+            { id: 29, question: "Naproxen is an example of a:", options: ["Reversible non-selective COX inhibitor", "Irreversible COX inhibitor", "Selective COX-2 inhibitor", "Opioid agonist"], correct: 0, rationale: "Naproxen is a classic non-selective, reversible NSAID." },
+            { id: 30, question: "Vegetative signs like fatigue and loss of libido are associated with:", options: ["Acute Pain", "Chronic Pain", "Labor Pain", "Dental Pain"], correct: 1, rationale: "Chronic pain is often associated with vegetative signs and depressed mood rather than sympathetic arousal." }
+        ];
+
+        const FULL_FLASHCARDS = [
+            { id: 1, front: "Acute Pain", back: "Sudden onset, short duration (<6 weeks). Associated with sympathetic hyperactivity (tachycardia, anxiety)." },
+            { id: 2, front: "Chronic Pain", back: "Persists >3-6 months. No sympathetic hyperactivity. Associated with depression, fatigue, vegetative signs." },
+            { id: 3, front: "Transduction", back: "The process where nociceptors (pain receptors) are activated by a noxious stimulus." },
+            { id: 4, front: "Modulation", back: "Inhibition or amplification of pain signals in the spinal cord/brain (e.g., via opioids or descending pathways)." },
+            { id: 5, front: "WHO Step 1", back: "Non-opioids (Paracetamol, NSAIDs) ± Adjuvants." },
+            { id: 6, front: "WHO Step 2", back: "Weak Opioids (Codeine, Tramadol) ± Adjuvants." },
+            { id: 7, front: "WHO Step 3", back: "Strong Opioids (Morphine, Fentanyl) ± Adjuvants." },
+            { id: 8, front: "NSAID Mechanism", back: "Inhibition of Cyclooxygenase (COX) enzymes, reducing prostaglandin synthesis." },
+            { id: 9, front: "COX-1", back: "Constitutive enzyme. Protects gastric mucosa, supports platelet aggregation." },
+            { id: 10, front: "COX-2", back: "Inducible enzyme. Produced during inflammation/pain." },
+            { id: 11, front: "Aspirin (Low Dose)", back: "81mg. Irreversible COX-1 inhibition. Used for antiplatelet effect." },
+            { id: 12, front: "Salicylism", back: "Aspirin toxicity: Tinnitus, vertigo, hearing loss." },
+            { id: 13, front: "Reye Syndrome", back: "Encephalopathy in children with viral infections taking Aspirin." },
+            { id: 14, front: "Celecoxib", back: "Selective COX-2 inhibitor. Less GI side effects. Caution in cardiac disease." },
+            { id: 15, front: "Paracetamol (Action)", back: "Inhibits COX in CNS (Brain). Minimal peripheral anti-inflammatory effect." },
+            { id: 16, front: "N-acetylcysteine", back: "Antidote for Paracetamol hepatotoxicity." },
+            { id: 17, front: "Indomethacin", back: "Potent NSAID. Side effects: Thrombocytopenia, Agranulocytosis, CNS effects." },
+            { id: 18, front: "Sulindac", back: "NSAID associated with Stevens-Johnson Syndrome." },
+            { id: 19, front: "Multimodal Analgesia", back: "Combining drugs with different mechanisms (e.g., NSAID + Opioid) to improve pain control and reduce side effects." },
+            { id: 20, front: "Adjuvants", back: "Drugs not primarily analgesics but help pain (e.g., Antidepressants, Anticonvulsants)." },
+            { id: 21, front: "Nociceptive Pain", back: "Pain from tissue injury (burn, cut, inflammation)." },
+            { id: 22, front: "Neuropathic Pain", back: "Pain from nerve damage (e.g., Diabetic neuropathy)." },
+            { id: 23, front: "Psychogenic Pain", back: "Pain related to psychological factors." },
+            { id: 24, front: "Opioids (Mechanism)", back: "Bind to Mu receptors in CNS/Periphery. Inhibit excitatory neurotransmitter release." },
+            { id: 25, front: "Local Anesthetics", back: "Block sodium channels (e.g., Lidocaine). Stop transmission." },
+            { id: 26, front: "Diclofenac", back: "NSAID with preferential COX-2 activity." },
+            { id: 27, front: "Ibuprofen", back: "Reversible non-selective COX inhibitor. Analgesic, antipyretic, anti-inflammatory." },
+            { id: 28, front: "Paracetamol Overdose", back: "Causes Hepatotoxicity (Liver damage)." },
+            { id: 29, front: "Antidepressants in Pain", back: "Increase serotonin/norepinephrine to boost descending inhibitory pathways." },
+            { id: 30, front: "Anticonvulsants in Pain", back: "Inhibit release of excitatory neurotransmitters (e.g., Gabapentin)." }
+        ];
+
+        const getRank = (xp) => {
+            return [...RANKS].reverse().find(r => xp >= r.minXP) || RANKS[0];
+        };
+
+        const getNextRank = (xp) => {
+            return RANKS.find(r => r.minXP > xp) || null;
+        };
+
+        // --- COMPONENTS ---
+        const Button = ({ onClick, children, variant = 'primary', className = '', disabled = false }) => {
+            const baseStyle = "px-6 py-3 rounded-xl font-bold transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg flex items-center justify-center gap-2 relative z-10";
+            const variants = {
+                primary: "bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-500 hover:to-indigo-500 shadow-blue-500/30",
+                secondary: "bg-white text-gray-800 hover:bg-gray-50 border-2 border-gray-200",
+                success: "bg-gradient-to-r from-green-500 to-emerald-600 text-white hover:from-green-400 hover:to-emerald-500 shadow-green-500/30",
+                danger: "bg-gradient-to-r from-red-500 to-rose-600 text-white hover:from-red-400 hover:to-rose-500 shadow-red-500/30",
+                outline: "bg-transparent border-2 border-blue-100 text-blue-600 hover:bg-blue-50"
+            };
+            
+            return (
+                <button 
+                    onClick={() => { 
+                        if(!disabled) {
+                            playSound('click'); 
+                            onClick(); 
+                        }
+                    }} 
+                    className={`${baseStyle} ${variants[variant]} ${className} ${disabled ? 'opacity-50 cursor-not-allowed transform-none' : ''}`}
+                    disabled={disabled}
+                >
+                    {children}
+                </button>
+            );
+        };
+
+        const BadgeNotification = ({ badge, onClose }) => {
+            useEffect(() => {
+                const timer = setTimeout(onClose, 4000);
+                return () => clearTimeout(timer);
+            }, [onClose]);
+
+            return (
+                <div className="fixed top-4 right-4 z-[60] animate-slide-in-right">
+                    <div className="bg-gradient-to-r from-yellow-100 to-amber-100 border-l-4 border-amber-500 text-amber-900 p-4 rounded shadow-2xl flex items-center gap-4 max-w-sm">
+                        <div className="bg-amber-200 p-3 rounded-full animate-bounce-slow">
+                            {badge.icon}
+                        </div>
+                        <div>
+                            <h4 className="font-bold text-lg flex items-center gap-2">Badge Unlocked!</h4>
+                            <p className="font-bold text-amber-800">{badge.name}</p>
+                            <p className="text-sm text-amber-700">{badge.description}</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const VirtualMentor = ({ mood = 'neutral', message }) => {
+            const getEmoji = () => {
+                switch(mood) {
+                    case 'happy': return '👨‍⚕️';
+                    case 'excited': return '🤩';
+                    case 'thinking': return '🤔';
+                    case 'concerned': return '🧐';
+                    case 'waving': return '👋';
+                    case 'celebrating': return '🎉';
+                    default: return '👨‍⚕️';
+                }
+            };
+
+            return (
+                <div className="fixed bottom-4 right-4 z-50 flex flex-col items-end animate-bounce-slow pointer-events-none">
+                    <div className="bg-white p-4 rounded-2xl rounded-br-none shadow-xl border-2 border-blue-100 mb-2 max-w-xs transform transition-all duration-500 animate-fade-in">
+                        <p className="text-gray-800 font-medium text-sm">{message}</p>
+                    </div>
+                    <div className="bg-blue-100 p-3 rounded-full shadow-lg border-4 border-white text-4xl transition-transform duration-300 hover:scale-110">
+                        {getEmoji()}
+                    </div>
+                </div>
+            );
+        };
+
+        const Confetti = () => {
+            return (
+                <div className="fixed inset-0 pointer-events-none z-40 flex justify-center overflow-hidden">
+                    {Array.from({ length: 30 }).map((_, i) => (
+                        <div 
+                            key={i} 
+                            className="absolute animate-fall"
+                            style={{
+                                left: `${Math.random() * 100}%`,
+                                top: `-${Math.random() * 20}%`,
+                                animationDuration: `${2 + Math.random() * 3}s`,
+                                animationDelay: `${Math.random() * 2}s`,
+                            }}
+                        >
+                            <div 
+                                className="w-3 h-3 rounded-sm" 
+                                style={{
+                                    backgroundColor: ['#FFC107', '#2196F3', '#4CAF50', '#E91E63'][Math.floor(Math.random() * 4)],
+                                    transform: `rotate(${Math.random() * 360}deg)`
+                                }} 
+                            />
+                        </div>
+                    ))}
+                </div>
+            );
+        };
+
+        const StartScreen = ({ onStart, userProfile, badges }) => {
+            const [mode, setMode] = useState('quiz');
+            const [count, setCount] = useState(10);
+            const currentRank = getRank(userProfile.xp);
+            const nextRank = getNextRank(userProfile.xp);
+            const progress = nextRank ? ((userProfile.xp - currentRank.minXP) / (nextRank.minXP - currentRank.minXP)) * 100 : 100;
+
+            return (
+                <div className="min-h-screen flex flex-col items-center p-4 animate-fade-in pb-24 relative z-10">
+                    
+                    <div className="w-full max-w-2xl bg-white/90 backdrop-blur-sm rounded-2xl shadow-lg p-6 mb-8 border border-blue-100">
+                        <div className="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 className="text-2xl font-black text-gray-800">{currentRank.title}</h2>
+                                <p className="text-gray-500 text-sm">Level {currentRank.level}</p>
+                            </div>
+                            <div className="text-right">
+                                <p className="text-2xl font-bold text-blue-600">{userProfile.xp.toLocaleString()} XP</p>
+                                <p className="text-xs text-gray-400">Total Score</p>
+                            </div>
+                        </div>
+                        
+                        <div className="w-full bg-gray-100 rounded-full h-4 mb-2 relative overflow-hidden">
+                            <div className="bg-gradient-to-r from-blue-400 to-indigo-600 h-full rounded-full transition-all duration-1000" style={{ width: `${progress}%` }}></div>
+                        </div>
+                        <p className="text-xs text-gray-500 text-right">
+                            {nextRank ? `${Math.round(nextRank.minXP - userProfile.xp)} XP to next rank` : 'Max Rank Achieved!'}
+                        </p>
+
+                        <div className="mt-6">
+                            <h3 className="font-bold text-gray-700 mb-3 flex items-center gap-2"><Award className="w-4 h-4"/> Achievements</h3>
+                            <div className="flex gap-3 overflow-x-auto pb-2 custom-scrollbar">
+                                {BADGES.map(badge => {
+                                    const isUnlocked = badges.includes(badge.id);
+                                    return (
+                                        <div key={badge.id} className={`flex-shrink-0 w-16 h-16 rounded-xl flex flex-col items-center justify-center p-1 transition-all ${isUnlocked ? 'bg-yellow-50 border-2 border-yellow-400 text-yellow-600 shadow-sm' : 'bg-gray-100 border-2 border-gray-200 text-gray-300 opacity-70 grayscale'}`} title={badge.description}>
+                                            <div className="scale-75">{badge.icon}</div>
+                                            {isUnlocked ? <span className="text-[10px] font-bold mt-1">Earned</span> : <Lock className="w-3 h-3 mt-1" />}
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-white/90 backdrop-blur-md p-8 rounded-3xl shadow-xl max-w-2xl w-full border border-white/50 animate-slide-up">
+                        <div className="text-center mb-8">
+                            <h1 className="text-4xl font-black text-gray-800 mb-2 tracking-tight">Pain Mastery</h1>
+                            <p className="text-gray-500 text-lg">Select your training module</p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                            <div 
+                                onClick={() => { playSound('click'); setMode('quiz'); }}
+                                className={`p-6 rounded-2xl border-2 cursor-pointer transition-all duration-300 ${mode === 'quiz' ? 'border-blue-500 bg-blue-50/50 ring-4 ring-blue-500/20 scale-105' : 'border-gray-200 hover:border-blue-300 hover:bg-gray-50/50'}`}
+                            >
+                                <div className="flex items-center gap-3 mb-3">
+                                    <Brain className={`w-6 h-6 ${mode === 'quiz' ? 'text-blue-600' : 'text-gray-400'}`} />
+                                    <h3 className="font-bold text-lg">Trivia Quiz</h3>
+                                </div>
+                                <p className="text-sm text-gray-500">Earn XP by testing your knowledge.</p>
+                            </div>
+
+                            <div 
+                                onClick={() => { playSound('click'); setMode('flashcards'); }}
+                                className={`p-6 rounded-2xl border-2 cursor-pointer transition-all duration-300 ${mode === 'flashcards' ? 'border-purple-500 bg-purple-50/50 ring-4 ring-purple-500/20 scale-105' : 'border-gray-200 hover:border-purple-300 hover:bg-gray-50/50'}`}
+                            >
+                                <div className="flex items-center gap-3 mb-3">
+                                    <BookOpen className={`w-6 h-6 ${mode === 'flashcards' ? 'text-purple-600' : 'text-gray-400'}`} />
+                                    <h3 className="font-bold text-lg">Flashcards</h3>
+                                </div>
+                                <p className="text-sm text-gray-500">Study mode. Earn "Scholar" badge.</p>
+                            </div>
+                        </div>
+
+                        <div className="mb-8">
+                            <label className="block text-sm font-bold text-gray-700 mb-3">Number of Items</label>
+                            <div className="flex gap-4">
+                                {[5, 10, 20, 30].map(num => (
+                                    <button
+                                        key={num}
+                                        onClick={() => { playSound('click'); setCount(num); }}
+                                        className={`flex-1 py-2 rounded-lg font-bold transition-all duration-200 ${count === num ? 'bg-gray-800 text-white shadow-lg scale-105' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                    >
+                                        {num}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <Button onClick={() => onStart(mode, count)} className="w-full text-lg py-4">
+                            Start Training <ArrowRight className="w-5 h-5" />
+                        </Button>
+                    </div>
+                    <VirtualMentor mood="happy" message={`Welcome back, Dr. ${currentRank.title}! Ready to earn some XP?`} />
+                </div>
+            );
+        };
+
+        const QuizGame = ({ count, onFinish, onExit, onUnlockBadge, earnedBadges }) => {
+            const [currentQ, setCurrentQ] = useState(0);
+            const [sessionScore, setSessionScore] = useState(0);
+            const [sessionXP, setSessionXP] = useState(0);
+            const [streak, setStreak] = useState(0);
+            
+            // NEW: Feedback animation state
+            const [feedbackAnim, setFeedbackAnim] = useState(null); // 'correct' | 'wrong' | null
+            
+            const [selectedOption, setSelectedOption] = useState(null);
+            const [isRevealed, setIsRevealed] = useState(false);
+            const [questions, setQuestions] = useState([]);
+            const [timeLeft, setTimeLeft] = useState(30); 
+            const [quizHistory, setQuizHistory] = useState([]);
+            
+            useEffect(() => {
+                const shuffled = [...FULL_QUESTION_BANK].sort(() => 0.5 - Math.random());
+                const selectedQuestions = shuffled.slice(0, count);
+                
+                // SHUFFLE OPTIONS LOGIC
+                const processedQuestions = selectedQuestions.map(q => {
+                    // Map options to preserve tracking of the correct answer
+                    const optionsWithId = q.options.map((opt, index) => ({
+                        text: opt,
+                        isCorrect: index === q.correct
+                    }));
+                    
+                    // Shuffle the options array
+                    const shuffledOptions = optionsWithId.sort(() => 0.5 - Math.random());
+                    
+                    // Reconstruct the question object with new option order and updated correct index
+                    return {
+                        ...q,
+                        options: shuffledOptions.map(o => o.text),
+                        correct: shuffledOptions.findIndex(o => o.isCorrect)
+                    };
+                });
+
+                setQuestions(processedQuestions);
+            }, [count]);
+
+            useEffect(() => {
+                if (isRevealed) return;
+                if (timeLeft <= 0) {
+                    handleOptionSelect(-1); 
+                    return;
+                }
+                const timer = setInterval(() => setTimeLeft(t => t - 1), 1000);
+                return () => clearInterval(timer);
+            }, [timeLeft, isRevealed]);
+
+            const handleOptionSelect = (index) => {
+                if (isRevealed) return;
+                setSelectedOption(index);
+                setIsRevealed(true);
+                
+                const currentQuestion = questions[currentQ];
+                const isCorrect = index === currentQuestion.correct;
+                
+                let xpEarned = 0;
+
+                if (isCorrect) {
+                    // --- VISUAL FEEDBACK ---
+                    setFeedbackAnim('correct');
+                    setTimeout(() => setFeedbackAnim(null), 1000);
+
+                    let points = 100;
+                    points += timeLeft * 5; 
+                    const newStreak = streak + 1;
+                    setStreak(newStreak);
+                    points += (newStreak - 1) * 10; 
+
+                    setSessionScore(s => s + 1);
+                    setSessionXP(x => x + points);
+                    xpEarned = points;
+                    playSound('correct');
+
+                    checkBadges(newStreak, timeLeft, sessionScore + 1, questions.length);
+
+                } else {
+                    // --- VISUAL FEEDBACK ---
+                    setFeedbackAnim('wrong');
+                    setTimeout(() => setFeedbackAnim(null), 1000);
+
+                    setStreak(0);
+                    playSound('wrong');
+                }
+
+                setQuizHistory(prev => [...prev, {
+                    question: currentQuestion,
+                    userAnswer: index,
+                    isCorrect,
+                    xp: xpEarned
+                }]);
+            };
+
+            const checkBadges = (currentStreak, timeRem, currentScore, totalQs) => {
+                const newBadges = [];
+                
+                if (currentStreak === 3 && !earnedBadges.includes('streak_3')) newBadges.push('streak_3');
+                if (currentStreak === 5 && !earnedBadges.includes('streak_5')) newBadges.push('streak_5');
+                
+                if (timeRem >= 25 && !earnedBadges.includes('speedster')) newBadges.push('speedster');
+
+                newBadges.forEach(id => onUnlockBadge(id));
+            };
+
+            const nextQuestion = () => {
+                if (currentQ < questions.length - 1) {
+                    setCurrentQ(c => c + 1);
+                    setSelectedOption(null);
+                    setIsRevealed(false);
+                    setTimeLeft(30);
+                } else {
+                    finishQuiz();
+                }
+            };
+
+            const handleEndQuiz = () => {
+                finishQuiz();
+            };
+
+            const finishQuiz = () => {
+                if (sessionScore === questions.length && questions.length >= 5 && !earnedBadges.includes('perfectionist')) {
+                    onUnlockBadge('perfectionist');
+                }
+                if (!earnedBadges.includes('first_step')) {
+                    onUnlockBadge('first_step');
+                }
+
+                onFinish(sessionScore, sessionXP, (isRevealed ? currentQ + 1 : currentQ), quizHistory);
+            };
+
+            if (questions.length === 0) return <div className="flex justify-center items-center h-screen text-blue-600 font-bold">Loading...</div>;
+
+            const q = questions[currentQ];
+
+            return (
+                <div className="min-h-screen bg-gray-50/0 p-4 flex flex-col items-center animate-fade-in relative overflow-hidden z-10">
+                    
+                    {/* --- OVERLAY ANIMATION --- */}
+                    {feedbackAnim && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none backdrop-blur-sm transition-all duration-300">
+                            <div className={`absolute inset-0 opacity-20 ${feedbackAnim === 'correct' ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                            <div className="relative animate-pop-in">
+                                {feedbackAnim === 'correct' ? (
+                                    <div className="bg-white p-8 rounded-full shadow-2xl border-8 border-green-500">
+                                        <CheckCircle className="w-40 h-40 text-green-500 fill-green-100" />
+                                    </div>
+                                ) : (
+                                    <div className="bg-white p-8 rounded-full shadow-2xl border-8 border-red-500">
+                                        <XCircle className="w-40 h-40 text-red-500 fill-red-100" />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="w-full max-w-3xl flex justify-between items-center mb-4 p-2">
+                        <button onClick={onExit} className="p-2 rounded-full bg-white shadow-sm hover:bg-gray-100 text-gray-600 transition-colors flex items-center gap-2 px-4 font-medium text-sm">
+                            <Home className="w-4 h-4" /> Home
+                        </button>
+                        <div className="flex items-center gap-2 bg-blue-100 text-blue-700 px-4 py-2 rounded-full font-bold shadow-sm">
+                            <TrendingUp className="w-4 h-4" /> {sessionXP} XP
+                        </div>
+                        <button onClick={handleEndQuiz} className="p-2 rounded-full bg-red-50 shadow-sm hover:bg-red-100 text-red-600 transition-colors flex items-center gap-2 px-4 font-medium text-sm">
+                            <Flag className="w-4 h-4" /> End
+                        </button>
+                    </div>
+
+                    {streak > 1 && (
+                        <div className="mb-4 animate-bounce-slow flex items-center gap-2 text-orange-500 font-black text-xl">
+                            <Flame className="w-6 h-6 fill-orange-500" /> {streak} STREAK! <span className="text-xs bg-orange-100 px-2 py-1 rounded-full text-orange-600">+{streak * 10} XP Bonus</span>
+                        </div>
+                    )}
+
+                    <div className="w-full max-w-3xl flex justify-between items-center mb-6 bg-white/95 backdrop-blur p-4 rounded-xl shadow-sm border border-gray-100">
+                        <div className="flex items-center gap-2 text-gray-600 font-bold">
+                            <Trophy className="w-5 h-5" /> {sessionScore} / {questions.length}
+                        </div>
+                        <div className={`flex items-center gap-2 font-bold transition-colors ${timeLeft < 10 ? 'text-red-500 animate-pulse' : 'text-gray-600'}`}>
+                            <Clock className="w-5 h-5" /> {timeLeft}s
+                        </div>
+                    </div>
+
+                    <div className="w-full max-w-3xl bg-white rounded-3xl shadow-xl overflow-hidden mb-24 animate-slide-up">
+                        <div className="p-8 bg-gradient-to-b from-white to-blue-50/50">
+                            <h2 className="text-2xl font-bold text-gray-800 mb-6 leading-snug">{q.question}</h2>
+                            <div className="space-y-3">
+                                {q.options.map((opt, idx) => {
+                                    let stateClass = "border-gray-200 hover:bg-gray-50 hover:border-blue-300";
+                                    if (isRevealed) {
+                                        if (idx === q.correct) stateClass = "bg-green-100 border-green-500 text-green-800";
+                                        else if (idx === selectedOption) stateClass = "bg-red-100 border-red-500 text-red-800";
+                                        else stateClass = "opacity-50";
+                                    }
+                                    return (
+                                        <button
+                                            key={idx}
+                                            onClick={() => handleOptionSelect(idx)}
+                                            className={`w-full text-left p-4 rounded-xl border-2 transition-all font-medium flex items-center justify-between group ${stateClass}`}
+                                            disabled={isRevealed}
+                                        >
+                                            <span className="flex items-center gap-3">
+                                                <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-colors ${isRevealed && idx === q.correct ? 'bg-green-500 text-white' : 'bg-gray-100 text-gray-500'}`}>
+                                                    {String.fromCharCode(65 + idx)}
+                                                </span>
+                                                {opt}
+                                            </span>
+                                            {isRevealed && idx === q.correct && <span className="font-bold text-green-600 text-sm">+100 XP</span>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {isRevealed && (
+                            <div className="p-6 bg-blue-50 border-t border-blue-100 animate-fade-in">
+                                <div className="flex gap-3 items-start">
+                                    <Zap className="w-6 h-6 text-yellow-500 flex-shrink-0 mt-1" />
+                                    <div>
+                                        <h4 className="font-bold text-blue-900 mb-1">Insight:</h4>
+                                        <p className="text-blue-800 leading-relaxed">{q.rationale}</p>
+                                    </div>
+                                </div>
+                                <div className="mt-6 flex justify-end">
+                                    <Button onClick={nextQuestion}>
+                                        {currentQ === questions.length - 1 ? "Finish Quiz" : "Next Question"} <ArrowRight className="w-4 h-4" />
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <VirtualMentor 
+                        mood={isRevealed ? (selectedOption === q.correct ? 'celebrating' : 'concerned') : 'thinking'}
+                        message={!isRevealed ? "Quickly now, time bonus is ticking!" : (selectedOption === q.correct ? "Great job! Points added." : "Review the insight to learn.")}
+                    />
+                </div>
+            );
+        };
+
+        const Flashcards = ({ count, onFinish, onExit, onUnlockBadge, earnedBadges }) => {
+            const [cards, setCards] = useState([]);
+            const [current, setCurrent] = useState(0);
+            const [isFlipped, setIsFlipped] = useState(false);
+
+            useEffect(() => {
+                const shuffled = [...FULL_FLASHCARDS].sort(() => 0.5 - Math.random());
+                setCards(shuffled.slice(0, count));
+            }, [count]);
+
+            const handleShuffle = () => {
+                playSound('shuffle');
+                const newShuffled = [...cards].sort(() => 0.5 - Math.random());
+                setCards(newShuffled);
+                setCurrent(0);
+                setIsFlipped(false);
+            };
+
+            const handleNext = () => {
+                if (current < cards.length - 1) {
+                    setIsFlipped(false);
+                    setTimeout(() => setCurrent(c => c + 1), 300);
+                } else {
+                    if (count >= 10 && !earnedBadges.includes('scholar')) {
+                        onUnlockBadge('scholar');
+                    }
+                    onFinish();
+                }
+            };
+
+            if (cards.length === 0) return <div className="text-white">Loading...</div>;
+
+            return (
+                <div className="min-h-screen bg-slate-900/0 flex flex-col items-center justify-center p-4 animate-fade-in relative z-10">
+                    <div className="absolute top-4 left-4">
+                        <button onClick={onExit} className="p-2 rounded-full bg-white/80 hover:bg-white text-slate-800 transition-colors flex items-center gap-2 px-4 font-medium text-sm backdrop-blur-md shadow-sm">
+                            <Home className="w-4 h-4" /> Home
+                        </button>
+                    </div>
+
+                    <div className="absolute top-4 right-4">
+                         <button onClick={handleShuffle} className="p-2 rounded-full bg-indigo-600/50 hover:bg-indigo-600 text-white transition-colors flex items-center gap-2 px-4 font-medium text-sm backdrop-blur-md border border-indigo-400/30">
+                            <Shuffle className="w-4 h-4" /> Shuffle Deck
+                        </button>
+                    </div>
+
+                    <div className="w-full max-w-2xl mb-6 flex justify-center text-white items-center mt-10">
+                        <h2 className="text-xl font-bold flex items-center gap-2 text-slate-800"><BookOpen className="w-5 h-5"/> Flashcard Review</h2>
+                        <span className="ml-4 bg-white/50 text-slate-800 px-3 py-1 rounded-full text-sm font-mono">{current + 1} / {cards.length}</span>
+                    </div>
+
+                    <div className="group perspective w-full max-w-2xl h-96 cursor-pointer mb-8 animate-slide-up" onClick={() => { playSound('click'); setIsFlipped(!isFlipped); }}>
+                        <div className={`relative preserve-3d w-full h-full transition-transform duration-700 ${isFlipped ? 'rotate-y-180' : ''}`}>
+                            <div className="absolute backface-hidden w-full h-full bg-white rounded-3xl shadow-2xl flex flex-col items-center justify-center p-8 border-b-8 border-blue-500">
+                                <span className="text-blue-500 font-bold tracking-wider uppercase text-sm mb-4">Term</span>
+                                <h3 className="text-4xl font-black text-gray-800 text-center">{cards[current].front}</h3>
+                                <p className="absolute bottom-6 text-gray-400 text-sm animate-pulse">Tap to flip</p>
+                            </div>
+                            <div className="absolute backface-hidden rotate-y-180 w-full h-full bg-blue-600 rounded-3xl shadow-2xl flex flex-col items-center justify-center p-8 border-b-8 border-blue-800 text-white">
+                                <span className="text-blue-200 font-bold tracking-wider uppercase text-sm mb-4">Mechanism</span>
+                                <p className="text-2xl font-medium text-center leading-relaxed">{cards[current].back}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-4">
+                        <Button variant="secondary" onClick={() => setIsFlipped(!isFlipped)}><RotateCw className="w-5 h-5" /> Flip</Button>
+                        <Button onClick={handleNext}>{current === cards.length - 1 ? "Finish" : "Next"} <ArrowRight className="w-5 h-5" /></Button>
+                    </div>
+                    <VirtualMentor mood="neutral" message="Reviewing cards earns you the Scholar badge!" />
+                </div>
+            );
+        };
+
+        const Results = ({ score, totalQuestions, xpEarned, history, onRestart, onHome, newBadges }) => {
+            const percentage = totalQuestions > 0 ? Math.round((score / totalQuestions) * 100) : 0;
+            const isPassing = percentage >= 60;
+
+            useEffect(() => {
+                if (percentage > 80) playSound('win');
+            }, [percentage]);
+
+            return (
+                <div className="min-h-screen bg-gray-50/0 p-4 flex flex-col items-center py-10 animate-fade-in relative z-10">
+                    {percentage > 80 && <Confetti />}
+                    
+                    <div className="w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden animate-slide-up">
+                        <div className={`p-8 text-center ${isPassing ? 'bg-gradient-to-b from-green-50 to-white' : 'bg-gradient-to-b from-red-50 to-white'}`}>
+                            
+                            <div className="inline-block p-4 rounded-full bg-white shadow-lg mb-4">
+                                {percentage >= 80 ? <Trophy className="w-16 h-16 text-yellow-500 animate-bounce-slow" /> : 
+                                percentage >= 60 ? <Activity className="w-16 h-16 text-green-500" /> :
+                                <AlertCircle className="w-16 h-16 text-red-500" />}
+                            </div>
+                            
+                            <h1 className="text-4xl font-black text-gray-800 mb-2">{percentage >= 80 ? "Outstanding!" : isPassing ? "Great Effort!" : "Keep Studying!"}</h1>
+                            <div className="flex justify-center items-center gap-4 text-lg mb-6">
+                                <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full font-bold">+{xpEarned} XP Earned</span>
+                                <span className="text-gray-500">Score: {score}/{totalQuestions}</span>
+                            </div>
+
+                            {newBadges.length > 0 && (
+                                <div className="mb-6 bg-yellow-50 border border-yellow-200 p-4 rounded-xl animate-pulse">
+                                    <h3 className="text-yellow-700 font-bold mb-2 flex items-center justify-center gap-2"><Star className="w-4 h-4"/> Badges Unlocked!</h3>
+                                    <div className="flex justify-center gap-4">
+                                        {newBadges.map(b => (
+                                            <div key={b.id} className="flex flex-col items-center">
+                                                <div className="text-yellow-500 bg-white p-2 rounded-full shadow">{b.icon}</div>
+                                                <span className="text-xs font-bold text-yellow-800 mt-1">{b.name}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {history && history.length > 0 && (
+                                <div className="text-left mt-8">
+                                    <h3 className="font-bold text-gray-700 mb-4 flex items-center gap-2"><FileText className="w-5 h-5"/> Session Report</h3>
+                                    <div className="space-y-4 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                                        {history.map((item, idx) => (
+                                            <div key={idx} className={`p-4 rounded-xl border-l-4 ${item.isCorrect ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'}`}>
+                                                <div className="flex justify-between">
+                                                    <p className="font-bold text-gray-800 text-sm mb-1">Q{idx+1}: {item.question.question}</p>
+                                                    {item.isCorrect && <span className="text-xs font-bold text-green-600">+{item.xp} XP</span>}
+                                                </div>
+                                                <div className="text-sm flex flex-col gap-1">
+                                                    <span className={`${item.isCorrect ? 'text-green-700' : 'text-red-700'}`}>
+                                                        Your Answer: {item.question.options[item.userAnswer] || "Time Out"}
+                                                    </span>
+                                                    {!item.isCorrect && (
+                                                        <span className="text-green-700 font-medium">
+                                                            Correct: {item.question.options[item.question.correct]}
+                                                        </span>
+                                                    )}
+                                                    <span className="text-gray-500 text-xs italic mt-1">Rationale: {item.question.rationale}</span>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="p-6 bg-gray-50 border-t border-gray-200 flex gap-4 justify-center">
+                            <Button onClick={onHome} variant="outline">
+                                <Home className="w-4 h-4" /> Home
+                            </Button>
+                            <Button onClick={onRestart} className="w-full md:w-auto">
+                                Train Again
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [gameState, setGameState] = useState('start'); 
+            const [config, setConfig] = useState({ count: 10 });
+            const [sessionData, setSessionData] = useState({ score: 0, xp: 0, total: 0, history: [], newBadges: [] });
+            const [notification, setNotification] = useState(null);
+
+            const [userProfile, setUserProfile] = useState(() => {
+                const saved = localStorage.getItem('painMasteryProfile');
+                return saved ? JSON.parse(saved) : { xp: 0, badges: [] };
+            });
+
+            useEffect(() => {
+                localStorage.setItem('painMasteryProfile', JSON.stringify(userProfile));
+            }, [userProfile]);
+
+            const unlockBadge = (badgeId) => {
+                if (userProfile.badges.includes(badgeId)) return;
+                
+                const badge = BADGES.find(b => b.id === badgeId);
+                if (!badge) return;
+
+                setUserProfile(prev => ({
+                    ...prev,
+                    xp: prev.xp + badge.xp,
+                    badges: [...prev.badges, badgeId]
+                }));
+
+                setNotification(badge);
+                playSound('badge');
+            };
+
+            const startQuiz = (mode, count) => {
+                playSound('click');
+                setConfig({ count });
+                setGameState(mode);
+            };
+
+            const handleQuizFinish = (finalScore, xpEarned, totalQuestions, historyData) => {
+                setUserProfile(prev => ({ ...prev, xp: prev.xp + xpEarned }));
+                
+                const newRank = getRank(userProfile.xp + xpEarned);
+                if (newRank.level >= 5 && !userProfile.badges.includes('master')) {
+                    unlockBadge('master');
+                }
+
+                const sessionBadges = BADGES.filter(b => !userProfile.badges.includes(b.id) && historyData.some(h => h.xp > 0));
+
+                setSessionData({
+                    score: finalScore,
+                    xp: xpEarned,
+                    total: totalQuestions,
+                    history: historyData,
+                    newBadges: [] 
+                });
+                setGameState('results');
+            };
+
+            const handleFlashcardFinish = () => {
+                setGameState('start'); 
+            };
+
+            const restart = () => {
+                setGameState('start');
+            };
+            
+            const goHome = () => {
+                setGameState('start');
+            };
+
+            const [sessionUnlockedBadges, setSessionUnlockedBadges] = useState([]);
+
+            const handleUnlockBadgeProxy = (id) => {
+                if (!userProfile.badges.includes(id)) {
+                    unlockBadge(id);
+                    setSessionUnlockedBadges(prev => [...prev, BADGES.find(b => b.id === id)]);
+                }
+            };
+
+            return (
+                <div className="font-sans antialiased text-gray-900">
+                    <InteractiveBackground gameState={gameState} />
+                    {notification && <BadgeNotification badge={notification} onClose={() => setNotification(null)} />}
+                    
+                    {gameState === 'start' && <StartScreen onStart={startQuiz} userProfile={userProfile} badges={userProfile.badges} />}
+                    {gameState === 'quiz' && <QuizGame count={config.count} onFinish={(s, x, t, h) => handleQuizFinish(s, x, t, h)} onExit={goHome} onUnlockBadge={handleUnlockBadgeProxy} earnedBadges={userProfile.badges} />}
+                    {gameState === 'flashcards' && <Flashcards count={config.count} onFinish={handleFlashcardFinish} onExit={goHome} onUnlockBadge={handleUnlockBadgeProxy} earnedBadges={userProfile.badges} />}
+                    {gameState === 'results' && <Results score={sessionData.score} xpEarned={sessionData.xp} totalQuestions={sessionData.total} history={sessionData.history} onRestart={restart} onHome={goHome} newBadges={sessionUnlockedBadges} />}
+                </div>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
